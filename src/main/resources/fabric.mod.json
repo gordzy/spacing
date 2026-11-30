@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "spacingtimer",
+  "version": "${version}",
+  "name": "Spacing Timer",
+  "description": "Tiny HUD that shows how many ticks it took you to hit an enemy after they entered your reach. Practice tool for spacing.",
+  "authors": ["gordzy"],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.gordzy.spacing.SpacingMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
