@@ -31,7 +31,7 @@ public class SettingsScreen extends Screen {
 		SpacingConfig cfg = SpacingConfig.get();
 		SpacingConfig.TickStyle style = cfg.ticks[selected];
 		int cx = width / 2;
-		int y = Math.max(8, (height - 215) / 2);
+		int y = Math.max(4, (height - 252) / 2);
 
 		// --- general ---
 		addRenderableWidget(Button.builder(onOff("Mod", cfg.enabled), b -> {
@@ -46,6 +46,24 @@ public class SettingsScreen extends Screen {
 
 		addRenderableWidget(new ValueSlider(cx - 100, y, 98, 20, "Cut-off", " ticks", 1, 40, cfg.cutoffTicks, 1, 0,
 				v -> cfg.cutoffTicks = (int) Math.round(v)));
+		addRenderableWidget(new ValueSlider(cx + 2, y, 98, 20, "Scale", "", 0.25, 4.0, cfg.scale, 0.05, 2,
+				v -> cfg.scale = (float) v));
+		y += ROW;
+
+		addRenderableWidget(Button.builder(onOff("Label", cfg.showLabel), b -> {
+			cfg.showLabel = !cfg.showLabel;
+			b.setMessage(onOff("Label", cfg.showLabel));
+		}).bounds(cx - 100, y, 98, 20).build());
+		addRenderableWidget(Button.builder(onOff("Shadow", cfg.shadow), b -> {
+			cfg.shadow = !cfg.shadow;
+			b.setMessage(onOff("Shadow", cfg.shadow));
+		}).bounds(cx + 2, y, 98, 20).build());
+		y += ROW;
+
+		addRenderableWidget(Button.builder(onOff("Background", cfg.background), b -> {
+			cfg.background = !cfg.background;
+			b.setMessage(onOff("Background", cfg.background));
+		}).bounds(cx - 100, y, 98, 20).build());
 		addRenderableWidget(Button.builder(Component.literal("Move HUD"),
 				b -> minecraft.setScreen(new HudEditScreen(this))).bounds(cx + 2, y, 98, 20).build());
 		y += ROW + 6;

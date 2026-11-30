@@ -15,7 +15,8 @@ A small HUD number that tells you how many ticks it took to hit an enemy after t
 - `/spacing clear` clears the displayed number.
 
 ## Settings menu
-- Mod and sounds on/off, cut-off slider, Move HUD button.
+- Mod and sounds on/off, cut-off and scale sliders, label / shadow / background toggles, Move HUD button.
+- Defaults: label off, shadow on, background off.
 - Page through results 0 to 10+ with the arrows. Each one has its own sound, volume, pitch and hex colour.
 - "Copy to all later ticks" copies the current page to every higher tick.
 - Cut-off: if you haven't hit this many ticks after they enter range, that attempt is dropped. Nothing shows and no sound plays.

@@ -30,7 +30,7 @@ public final class SpacingHud {
 	/** Draws the display centred on the configured position. value < 0 means "no result yet". */
 	public static void draw(GuiGraphics g, Font font, int value) {
 		SpacingConfig cfg = SpacingConfig.get();
-		String text = cfg.prefix + (value < 0 ? cfg.emptyText : Integer.toString(value));
+		String text = (cfg.showLabel ? cfg.prefix : "") + (value < 0 ? cfg.emptyText : Integer.toString(value));
 		int w = font.width(text);
 		int h = font.lineHeight;
 

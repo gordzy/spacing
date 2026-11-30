@@ -32,6 +32,11 @@ public class HudEditScreen extends Screen {
 				.bounds(width / 2 + 5, height - 30, 100, 20).build());
 	}
 
+	/** No dim or blur, so you can see exactly where the display sits. */
+	@Override
+	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+	}
+
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		super.render(g, mouseX, mouseY, partialTick);

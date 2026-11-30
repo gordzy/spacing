@@ -67,14 +67,18 @@ public final class SpacingConfig {
 	 */
 	public int cutoffTicks = 10;
 	public boolean soundEnabled = true;
+	/** Internal, used to apply changed defaults once. */
+	public int configVersion = 0;
 
 	// --- hud ---
 	public float x = 0.5f;
 	public float y = 0.62f;
 	public float scale = 1.0f;
+	/** Show the "Spacing: " label in front of the number. */
+	public boolean showLabel = false;
 	public String prefix = "Spacing: ";
 	public String emptyText = "-";
-	public boolean background = true;
+	public boolean background = false;
 	public boolean shadow = true;
 	/** Text colour while there is no result yet. */
 	public String color = "#FFFFFF";
@@ -103,8 +107,9 @@ public final class SpacingConfig {
 	}
 
 	public static void load() {
+		boolean fileExisted = Files.exists(FILE);
 		try {
-			if (Files.exists(FILE)) {
+			if (fileExisted) {
 				SpacingConfig loaded = GSON.fromJson(Files.readString(FILE), SpacingConfig.class);
 				if (loaded != null) {
 					instance = loaded;
@@ -112,6 +117,14 @@ public final class SpacingConfig {
 			}
 		} catch (Exception e) {
 			System.err.println("[spacingtimer] could not read config, using defaults: " + e);
+		}
+		if (instance.configVersion < 2) {
+			// one-time: new defaults are label off, background off
+			if (fileExisted) {
+				instance.background = false;
+				instance.showLabel = false;
+			}
+			instance.configVersion = 2;
 		}
 		instance.sanitize();
 		save(); // writes defaults / newly added options back out so the file is easy to edit
