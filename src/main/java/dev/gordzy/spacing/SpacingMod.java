@@ -15,15 +15,20 @@ public class SpacingMod implements ClientModInitializer {
 		SpacingTracker.init();
 		SpacingHud.init();
 
-		// /spacing          open the HUD editor (drag + scroll)
+		// /spacing          open the settings menu
+		// /spacing hud      open the drag-to-move HUD editor
 		// /spacing toggle   turn the mod on or off
 		// /spacing clear    wipe the displayed number
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
 				dispatcher.register(ClientCommandManager.literal("spacing")
 						.executes(ctx -> {
-							SpacingTracker.requestEditor();
+							SpacingTracker.requestScreen(SettingsScreen::new);
 							return Command.SINGLE_SUCCESS;
 						})
+						.then(ClientCommandManager.literal("hud").executes(ctx -> {
+							SpacingTracker.requestScreen(() -> new HudEditScreen(null));
+							return Command.SINGLE_SUCCESS;
+						}))
 						.then(ClientCommandManager.literal("toggle").executes(ctx -> {
 							SpacingConfig cfg = SpacingConfig.get();
 							cfg.enabled = !cfg.enabled;

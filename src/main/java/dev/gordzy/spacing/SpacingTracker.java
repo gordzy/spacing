@@ -3,12 +3,15 @@ package dev.gordzy.spacing;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.function.Supplier;
 
 /**
  * Spacing timer logic.
@@ -26,7 +29,7 @@ public final class SpacingTracker {
 	private static int ticks = 0;
 	/** Last finished measurement, -1 if none yet. Shown on the HUD constantly. */
 	private static int lastResult = -1;
-	private static boolean openEditorNextTick = false;
+	private static Supplier<Screen> pendingScreen = null;
 
 	private SpacingTracker() {}
 
@@ -39,6 +42,9 @@ public final class SpacingTracker {
 					&& player.getAttackStrengthScale(0.5f) > SpacingConfig.get().minCharge) {
 				lastResult = ticks;
 				tracking = false;
+				if (SpacingConfig.get().soundEnabled) {
+					SpacingSounds.play(SpacingConfig.get().styleFor(ticks));
+				}
 			}
 			return InteractionResult.PASS;
 		});
@@ -52,14 +58,16 @@ public final class SpacingTracker {
 		lastResult = -1;
 	}
 
-	public static void requestEditor() {
-		openEditorNextTick = true;
+	/** Opens a screen on the next tick, so it isn't immediately closed by the chat screen. */
+	public static void requestScreen(Supplier<Screen> screen) {
+		pendingScreen = screen;
 	}
 
 	private static void onTick(Minecraft mc) {
-		if (openEditorNextTick) {
-			openEditorNextTick = false;
-			mc.setScreen(new HudEditScreen());
+		if (pendingScreen != null) {
+			Supplier<Screen> screen = pendingScreen;
+			pendingScreen = null;
+			mc.setScreen(screen.get());
 		}
 
 		SpacingConfig cfg = SpacingConfig.get();
@@ -76,8 +84,8 @@ public final class SpacingTracker {
 
 		if (tracking) {
 			ticks++;
-			// enemy walked out again without being hit, or we waited too long: drop it, keep the old number
-			if (!inRange || ticks > cfg.timeoutTicks) {
+			// enemy walked out again without being hit, or we hit the cut-off: drop it, keep the old number
+			if (!inRange || ticks > cfg.cutoffTicks) {
 				tracking = false;
 			}
 		} else if (armed && inRange) {

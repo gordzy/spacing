@@ -11,14 +11,21 @@ import net.minecraft.network.chat.Component;
  * Everything else is in config/spacingtimer.json.
  */
 public class HudEditScreen extends Screen {
-	public HudEditScreen() {
+	private final Screen parent;
+
+	public HudEditScreen(Screen parent) {
 		super(Component.literal("Spacing Timer HUD"));
+		this.parent = parent;
 	}
 
 	@Override
 	protected void init() {
 		addRenderableWidget(Button.builder(Component.literal("Reset"), b -> {
-			SpacingConfig.reset();
+			SpacingConfig cfg = SpacingConfig.get();
+			SpacingConfig defaults = new SpacingConfig();
+			cfg.x = defaults.x;
+			cfg.y = defaults.y;
+			cfg.scale = defaults.scale;
 		}).bounds(width / 2 - 105, height - 30, 100, 20).build());
 
 		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
@@ -54,7 +61,7 @@ public class HudEditScreen extends Screen {
 	@Override
 	public void onClose() {
 		SpacingConfig.save();
-		super.onClose();
+		minecraft.setScreen(parent);
 	}
 
 	private static float clamp01(float v) {

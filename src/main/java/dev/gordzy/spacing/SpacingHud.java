@@ -49,11 +49,9 @@ public final class SpacingHud {
 	}
 
 	private static int colorFor(SpacingConfig cfg, int value) {
-		if (!cfg.colorByValue || value < 0) {
+		if (value < 0) {
 			return cfg.parsedColor();
 		}
-		if (value <= cfg.goodMax) return 0xFF55FF55;
-		if (value <= cfg.okMax) return 0xFFFFFF55;
-		return 0xFFFF5555;
+		return cfg.styleFor(value).parsedColor();
 	}
 }
