@@ -158,6 +158,7 @@ public final class Engine {
 		stepRequested = false;
 		stepping = false;
 		releaseKeys();
+		KeyMapping.setAll(); // pick up keys you are physically holding
 		if (togglesChanged) {
 			mc().options.toggleCrouch().set(toggleCrouch);
 			mc().options.toggleSprint().set(toggleSprint);
