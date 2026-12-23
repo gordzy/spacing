@@ -47,7 +47,21 @@ public class TextScreen extends Screen {
 		float degrees = (float) (s * s * s * 8 * 0.15);
 		Script.Result result = Script.parse(source, mc.player.getYRot(), mc.player.getXRot(), degrees);
 		if (result.macro().frames.isEmpty()) return "Nothing usable in that text";
-		Engine.use(name, result.macro());
+		Macro made = result.macro();
+		Macro old = Engine.macro;
+		if (name.equals(Engine.name) && old.hasStart && !old.frames.isEmpty()) {
+			// Editing this macro: keep where it starts.
+			made.hasStart = true;
+			made.x = old.x;
+			made.y = old.y;
+			made.z = old.z;
+			made.dimension = old.dimension;
+			Engine.stop();
+			Engine.macro = made;
+			Engine.tick = -1;
+		} else {
+			Engine.use(name, made);
+		}
 		Engine.save();
 		String status = "Saved " + name + ": " + result.macro().frames.size() + " ticks";
 		if (!result.skipped().isEmpty()) {

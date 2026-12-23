@@ -139,10 +139,10 @@ public final class World {
 			ServerPlayer p = server.getPlayerList().getPlayer(id);
 			if (last != null && last.filled && p != null) {
 				restoreEntities(p, last);
-				restorePlayer(p, last);
+				restorePlayer(p, last, !all);
 				Checkpoint c = last;
 				mc.execute(() -> {
-					if (mc.player == null) return;
+					if (mc.player == null || all) return; // a full rewind is followed by a teleport to the start
 					mc.player.setPos(c.pos);
 					mc.player.setDeltaMovement(c.velocity);
 					mc.player.setOldPosAndRot();
@@ -185,8 +185,8 @@ public final class World {
 		}
 	}
 
-	private static void restorePlayer(ServerPlayer p, Checkpoint c) {
-		p.connection.teleport(c.pos.x, c.pos.y, c.pos.z, c.yaw, c.pitch);
+	private static void restorePlayer(ServerPlayer p, Checkpoint c, boolean move) {
+		if (move) p.connection.teleport(c.pos.x, c.pos.y, c.pos.z, c.yaw, c.pitch);
 		p.setHealth(c.health);
 		p.getFoodData().setFoodLevel(c.food);
 		p.getFoodData().setSaturation(c.saturation);

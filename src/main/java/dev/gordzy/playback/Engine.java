@@ -143,18 +143,23 @@ public final class Engine {
 		tick = -1;
 		settle = SETTLE_TICKS;
 
-		Options o = mc().options;
-		toggleCrouch = o.toggleCrouch().get();
-		toggleSprint = o.toggleSprint().get();
-		togglesChanged = true;
-		o.toggleCrouch().set(false);
-		o.toggleSprint().set(false);
+		lockToggles();
 		releaseKeys();
 
 		if (!macro.hasStart) setStartHere();
 		World.rewindAll(); // undo what the last run changed
 		World.mark();
 		teleportToStart();
+	}
+
+	/** Toggle sneak and sprint would fight recorded key states. */
+	private static void lockToggles() {
+		Options o = mc().options;
+		toggleCrouch = o.toggleCrouch().get();
+		toggleSprint = o.toggleSprint().get();
+		togglesChanged = true;
+		o.toggleCrouch().set(false);
+		o.toggleSprint().set(false);
 	}
 
 	private static void setStartHere() {
@@ -211,6 +216,7 @@ public final class Engine {
 		needDraft = true;
 		wantForward = wantBack = false;
 		freezeWorld(true);
+		lockToggles();
 		releaseKeys();
 		LocalPlayer p = mc().player;
 		p.setPos(macro.x, macro.y, macro.z);
@@ -250,6 +256,11 @@ public final class Engine {
 			releaseKeys();
 			KeyMapping.setAll();
 			World.pause();
+			if (togglesChanged) {
+				mc().options.toggleCrouch().set(toggleCrouch);
+				mc().options.toggleSprint().set(toggleSprint);
+				togglesChanged = false;
+			}
 			save();
 			say("Left step mode");
 			return;
@@ -348,6 +359,7 @@ public final class Engine {
 			return;
 		}
 		if (!freecam) {
+			draft.slot = p.getInventory().getSelectedSlot(); // picks up the scroll wheel
 			KeyMapping[] held = held(o);
 			for (int i = 0; i <= Macro.SPRINT; i++) {
 				if (pressed(held[i])) draft.held[i] = !draft.held[i];

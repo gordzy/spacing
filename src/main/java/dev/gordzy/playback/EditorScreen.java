@@ -112,9 +112,13 @@ public class EditorScreen extends Screen {
 	}
 
 	private void insert() {
-		if (frames().isEmpty()) return;
 		snapshot();
-		frames().add(selected, frames().get(selected).copy());
+		if (frames().isEmpty()) {
+			Engine.macro.hasStart = false;
+			frames().add(new Macro.Frame());
+		} else {
+			frames().add(selected, frames().get(selected).copy());
+		}
 	}
 
 	private void delete() {
@@ -165,7 +169,7 @@ public class EditorScreen extends Screen {
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		super.render(g, mouseX, mouseY, partialTick);
 		if (frames().isEmpty()) {
-			g.drawCenteredString(font, "Nothing recorded. Close this and press your record key.",
+			g.drawCenteredString(font, "Empty macro. Press Insert tick to start.",
 					width / 2, height / 2 - 20, 0xFFFFFFFF);
 			return;
 		}
