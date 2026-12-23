@@ -1,8 +1,8 @@
-name: build
+name: build-playback
 
 on:
   push:
-    branches: [main]
+    branches: [playback]
   workflow_dispatch:
 
 permissions:
@@ -24,15 +24,18 @@ jobs:
           gradle-version: 9.2.0
 
       - name: Build
-        run: gradle build --stacktrace
+        run: |
+          set -o pipefail
+          gradle build --stacktrace 2>&1 | tee build.log
 
-      - name: Publish jar to dist branch
+      - name: Publish jar or log
+        if: always()
         run: |
           mkdir /tmp/dist
-          cp build/libs/*.jar /tmp/dist/
+          cp build/libs/*.jar /tmp/dist/ 2>/dev/null || cp build.log /tmp/dist/
           rm -f /tmp/dist/*-sources.jar
           cd /tmp/dist
-          git init -q -b dist
+          git init -q -b dist-playback
           git add .
-          git -c user.name=github-actions -c user.email=actions@users.noreply.github.com commit -qm "jar for ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" dist
+          git -c user.name=github-actions -c user.email=actions@users.noreply.github.com commit -qm "build for ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" dist-playback

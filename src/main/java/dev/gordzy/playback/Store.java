@@ -1,0 +1,52 @@
+package dev.gordzy.playback;
+
+import com.google.gson.Gson;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+public final class Store {
+	private static final Gson GSON = new Gson();
+
+	private static Path dir() {
+		return FabricLoader.getInstance().getConfigDir().resolve("playbackv1");
+	}
+
+	private static Path file(String name) {
+		return dir().resolve(name.replaceAll("[^A-Za-z0-9_-]", "_") + ".json");
+	}
+
+	public static boolean save(String name, Macro macro) {
+		try {
+			Files.createDirectories(dir());
+			Files.writeString(file(name), GSON.toJson(macro));
+			return true;
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	public static Macro load(String name) {
+		try {
+			return GSON.fromJson(Files.readString(file(name)), Macro.class);
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	public static String list() {
+		try (Stream<Path> files = Files.list(dir())) {
+			return files.map(p -> p.getFileName().toString())
+					.filter(n -> n.endsWith(".json"))
+					.map(n -> n.substring(0, n.length() - 5))
+					.sorted()
+					.collect(Collectors.joining(", "));
+		} catch (IOException e) {
+			return "";
+		}
+	}
+}

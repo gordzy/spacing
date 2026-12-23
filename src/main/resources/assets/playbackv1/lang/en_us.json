@@ -1,0 +1,8 @@
+{
+  "key.category.playbackv1.main": "PlaybackV1",
+  "key.playbackv1.record": "Record / stop",
+  "key.playbackv1.play": "Play / stop",
+  "key.playbackv1.pause": "Pause playback",
+  "key.playbackv1.step": "Step one tick",
+  "key.playbackv1.editor": "Open editor"
+}

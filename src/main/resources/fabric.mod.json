@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
-  "id": "spacingtimer",
+  "id": "playbackv1",
   "version": "${version}",
-  "name": "Spacing Timer",
-  "description": "Tiny HUD that shows how many ticks it took you to hit an enemy after they entered your reach. Practice tool for spacing.",
+  "name": "PlaybackV1",
+  "description": "Record, edit tick by tick and replay your inputs and camera. Singleplayer only.",
   "authors": ["gordzy"],
   "license": "All-Rights-Reserved",
   "environment": "client",
   "entrypoints": {
-    "client": ["dev.gordzy.spacing.SpacingMod"]
+    "client": ["dev.gordzy.playback.PlaybackMod"]
   },
+  "mixins": ["playbackv1.mixins.json"],
   "depends": {
     "fabricloader": ">=0.18.1",
     "minecraft": "~1.21.11",
