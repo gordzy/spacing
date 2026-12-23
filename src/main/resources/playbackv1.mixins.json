@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.gordzy.playback.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["KeyMappingAccessor", "LocalPlayerMixin", "MouseHandlerMixin"],
+  "client": ["KeyMappingAccessor", "LocalPlayerMixin", "MouseHandlerMixin", "CameraMixin", "EntityTurnMixin", "LevelMixin"],
   "injectors": { "defaultRequire": 1 }
 }

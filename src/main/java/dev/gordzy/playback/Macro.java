@@ -13,6 +13,8 @@ public class Macro {
 
 	public double x, y, z, vx, vy, vz;
 	public String dimension = "";
+	/** False for imported text: it plays from wherever you stand. */
+	public boolean hasStart = true;
 	public List<Frame> frames = new ArrayList<>();
 
 	public static class Frame {

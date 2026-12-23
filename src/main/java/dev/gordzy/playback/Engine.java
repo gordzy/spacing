@@ -1,6 +1,9 @@
 package dev.gordzy.playback;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.gordzy.playback.mixin.KeyMappingAccessor;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -11,7 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** Recording and playback state. */
 public final class Engine {
-	public enum State { IDLE, RECORDING, STARTING, PLAYING, PAUSED }
+	public enum State { IDLE, RECORDING, STARTING, PLAYING, PAUSED, STEPPING }
 
 	private static final int SETTLE_TICKS = 10;
 
@@ -21,6 +24,17 @@ public final class Engine {
 	public static int tick = -1;
 	public static int perTick = 0;
 	public static boolean curve = true;
+	public static String name = "last";
+
+	/** Step mode: the inputs the next tick will use. */
+	public static Macro.Frame draft;
+	public static boolean freecam;
+	public static double camX, camY, camZ;
+	public static float camYaw, camPitch;
+	private static boolean needDraft, wantForward, wantBack;
+	private static float draftYaw, draftPitch;
+	private static final java.util.Map<KeyMapping, Boolean> wasDown = new java.util.HashMap<>();
+	private static long lastNanos;
 
 	private static int settle;
 	private static int pauseAt = -1;
@@ -41,11 +55,23 @@ public final class Engine {
 	}
 
 	public static boolean holdPlayer() {
-		return state == State.PAUSED && !stepping;
+		return (state == State.PAUSED || state == State.STEPPING) && !stepping;
 	}
 
 	public static void say(String text) {
 		if (mc().player != null) mc().player.displayClientMessage(Component.literal(text), true);
+	}
+
+	public static void save() {
+		if (!macro.frames.isEmpty()) Store.save(name, macro);
+	}
+
+	public static void use(String newName, Macro m) {
+		stop();
+		World.clear();
+		name = newName;
+		macro = m;
+		tick = -1;
 	}
 
 	private static boolean singleplayer() {
@@ -61,9 +87,14 @@ public final class Engine {
 			stop();
 			return;
 		}
+		if (state == State.STEPPING) {
+			recordFromStep();
+			return;
+		}
 		if (!singleplayer()) return;
 		stop();
 		LocalPlayer p = mc().player;
+		World.clear();
 		macro = new Macro();
 		macro.x = p.getX();
 		macro.y = p.getY();
@@ -72,6 +103,7 @@ public final class Engine {
 		macro.vy = p.getDeltaMovement().y;
 		macro.vz = p.getDeltaMovement().z;
 		macro.dimension = mc().level.dimension().identifier().toString();
+		World.mark();
 		beginRecording(-1);
 		say("Recording");
 	}
@@ -101,7 +133,7 @@ public final class Engine {
 			say("Nothing recorded yet");
 			return;
 		}
-		if (!macro.dimension.equals(mc().level.dimension().identifier().toString())) {
+		if (macro.hasStart && !macro.dimension.equals(mc().level.dimension().identifier().toString())) {
 			say("This macro was recorded in " + macro.dimension);
 			return;
 		}
@@ -119,6 +151,22 @@ public final class Engine {
 		o.toggleSprint().set(false);
 		releaseKeys();
 
+		if (!macro.hasStart) setStartHere();
+		World.rewindAll(); // undo what the last run changed
+		World.mark();
+		teleportToStart();
+	}
+
+	private static void setStartHere() {
+		LocalPlayer p = mc().player;
+		macro.x = p.getX();
+		macro.y = p.getY();
+		macro.z = p.getZ();
+		macro.vx = macro.vy = macro.vz = 0;
+		macro.dimension = mc().level.dimension().identifier().toString();
+	}
+
+	private static void teleportToStart() {
 		IntegratedServer server = mc().getSingleplayerServer();
 		java.util.UUID id = mc().player.getUUID();
 		double x = macro.x, y = macro.y, z = macro.z;
@@ -141,6 +189,48 @@ public final class Engine {
 
 	public static void step() {
 		if (state == State.PAUSED) stepRequested = true;
+		if (state == State.STEPPING) wantForward = true;
+	}
+
+	public static void back() {
+		if (state == State.STEPPING) wantBack = true;
+	}
+
+	/** Edit in the world, one tick at a time. */
+	public static void enterStepMode() {
+		if (!singleplayer()) return;
+		stop();
+		if (macro.frames.isEmpty() || !macro.hasStart) setStartHere();
+		if (!macro.dimension.equals(mc().level.dimension().identifier().toString())) {
+			say("This macro was recorded in " + macro.dimension);
+			return;
+		}
+		World.rewindAll();
+		state = State.STEPPING;
+		tick = -1;
+		needDraft = true;
+		wantForward = wantBack = false;
+		freezeWorld(true);
+		releaseKeys();
+		LocalPlayer p = mc().player;
+		p.setPos(macro.x, macro.y, macro.z);
+		p.setDeltaMovement(macro.vx, macro.vy, macro.vz);
+		p.setSprinting(false);
+		if (!macro.frames.isEmpty()) teleportToStart();
+	}
+
+	public static void toggleFreecam() {
+		if (state != State.STEPPING) return;
+		freecam = !freecam;
+		if (freecam) {
+			LocalPlayer p = mc().player;
+			camX = p.getX();
+			camY = p.getEyeY();
+			camZ = p.getZ();
+			camYaw = p.getYRot();
+			camPitch = p.getXRot();
+			lastNanos = System.nanoTime();
+		}
 	}
 
 	private static void pause() {
@@ -152,6 +242,18 @@ public final class Engine {
 
 	public static void stop() {
 		if (state == State.IDLE) return;
+		if (state == State.STEPPING) {
+			state = State.IDLE;
+			freecam = false;
+			stepping = false;
+			freezeWorld(false);
+			releaseKeys();
+			KeyMapping.setAll();
+			World.pause();
+			save();
+			say("Left step mode");
+			return;
+		}
 		boolean wasRecording = state == State.RECORDING;
 		if (state == State.PAUSED) freezeWorld(false);
 		state = State.IDLE;
@@ -164,8 +266,9 @@ public final class Engine {
 			mc().options.toggleSprint().set(toggleSprint);
 			togglesChanged = false;
 		}
+		World.pause();
 		if (wasRecording) {
-			Store.save("last", macro);
+			save();
 			say("Recorded " + macro.frames.size() + " ticks");
 		} else {
 			say("Stopped");
@@ -189,7 +292,9 @@ public final class Engine {
 		}
 		if (mc.isPaused() || mc.screen != null) return;
 
-		if (state == State.RECORDING) {
+		if (state == State.STEPPING) {
+			stepTick();
+		} else if (state == State.RECORDING) {
 			record();
 		} else if (state == State.STARTING) {
 			if (--settle <= 0) {
@@ -213,6 +318,136 @@ public final class Engine {
 		} else {
 			releaseKeys();
 		}
+	}
+
+	private static void stepTick() {
+		Options o = mc().options;
+		LocalPlayer p = mc().player;
+		if (needDraft) loadDraft();
+		if (wantBack) {
+			wantBack = false;
+			wantForward = false;
+			releaseKeys();
+			if (tick >= 0) {
+				World.back();
+				tick--;
+				needDraft = true;
+			}
+			return;
+		}
+		if (wantForward) {
+			wantForward = false;
+			commitDraft();
+			World.mark();
+			IntegratedServer server = mc().getSingleplayerServer();
+			server.execute(() -> server.tickRateManager().stepGameIfPaused(1));
+			stepping = true;
+			tick++;
+			apply(macro.frames.get(tick));
+			needDraft = true;
+			return;
+		}
+		if (!freecam) {
+			KeyMapping[] held = held(o);
+			for (int i = 0; i <= Macro.SPRINT; i++) {
+				if (pressed(held[i])) draft.held[i] = !draft.held[i];
+			}
+			if (pressed(o.keyAttack)) cycle(Macro.ATTACK, Macro.CLICK_ATTACK);
+			if (pressed(o.keyUse)) cycle(Macro.USE, Macro.CLICK_USE);
+			if (pressed(o.keyDrop)) draft.clicks[Macro.CLICK_DROP] ^= 1;
+			if (pressed(o.keySwapOffhand)) draft.clicks[Macro.CLICK_SWAP] ^= 1;
+			for (int i = 0; i < o.keyHotbarSlots.length; i++) {
+				if (pressed(o.keyHotbarSlots[i])) draft.slot = i;
+			}
+			p.getInventory().setSelectedSlot(draft.slot);
+		}
+		releaseKeys();
+		for (KeyMapping k : o.keyHotbarSlots) ((KeyMappingAccessor) k).playback$setClickCount(0);
+	}
+
+	/** off, then click (press and hold), then hold only, then off. */
+	private static void cycle(int held, int click) {
+		if (!draft.held[held]) {
+			draft.held[held] = true;
+			draft.clicks[click] = 1;
+		} else if (draft.clicks[click] > 0) {
+			draft.clicks[click] = 0;
+		} else {
+			draft.held[held] = false;
+		}
+	}
+
+	private static void loadDraft() {
+		needDraft = false;
+		LocalPlayer p = mc().player;
+		int next = tick + 1;
+		if (next < macro.frames.size()) {
+			draft = macro.frames.get(next).copy();
+		} else {
+			draft = new Macro.Frame();
+			if (tick >= 0 && tick < macro.frames.size()) {
+				draft.held = macro.frames.get(tick).held.clone();
+			}
+			draft.slot = p.getInventory().getSelectedSlot();
+			for (int i = 0; i < 3; i++) {
+				draft.yaw[i] = p.getYRot();
+				draft.pitch[i] = p.getXRot();
+			}
+		}
+		draftYaw = draft.yaw[0];
+		draftPitch = draft.pitch[0];
+		turn(p, draftYaw, draftPitch);
+		p.getInventory().setSelectedSlot(draft.slot);
+	}
+
+	private static void commitDraft() {
+		LocalPlayer p = mc().player;
+		float yaw = p.getYRot(), pitch = p.getXRot();
+		if (yaw != draftYaw || pitch != draftPitch) {
+			for (int i = 0; i < 3; i++) {
+				draft.yaw[i] = yaw;
+				draft.pitch[i] = pitch;
+			}
+			if (tick >= 0) {
+				Macro.Frame prev = macro.frames.get(tick);
+				for (int i = 1; i < 3; i++) {
+					prev.yaw[i] = prev.yaw[0] + (yaw - prev.yaw[0]) * i / 3f;
+					prev.pitch[i] = prev.pitch[0] + (pitch - prev.pitch[0]) * i / 3f;
+				}
+			}
+		}
+		if (tick + 1 < macro.frames.size()) {
+			macro.frames.set(tick + 1, draft.copy());
+		} else {
+			macro.frames.add(draft.copy());
+		}
+	}
+
+	/** True once each time a key or mouse button goes down. */
+	private static boolean pressed(KeyMapping key) {
+		boolean now = down(key);
+		Boolean before = wasDown.put(key, now);
+		return now && before != null && !before;
+	}
+
+	private static boolean down(KeyMapping key) {
+		InputConstants.Key bound = KeyBindingHelper.getBoundKeyOf(key);
+		long window = mc().getWindow().handle();
+		if (bound.getValue() < 0) return false;
+		if (bound.getType() == InputConstants.Type.MOUSE) {
+			return GLFW.glfwGetMouseButton(window, bound.getValue()) == GLFW.GLFW_PRESS;
+		}
+		return GLFW.glfwGetKey(window, bound.getValue()) == GLFW.GLFW_PRESS;
+	}
+
+	/** Record over everything after the current step. */
+	private static void recordFromStep() {
+		int from = tick;
+		stop();
+		while (macro.frames.size() > from + 1) macro.frames.remove(macro.frames.size() - 1);
+		World.mark();
+		beginRecording(from);
+		say("Recording from tick " + (from + 2));
 	}
 
 	private static void advance() {
@@ -303,8 +538,23 @@ public final class Engine {
 
 	// ---- per frame ----
 
+	private static void moveCamera() {
+		Options o = mc().options;
+		long now = System.nanoTime();
+		double d = Math.min(0.1, (now - lastNanos) / 1e9) * (down(o.keySprint) ? 24 : 8);
+		lastNanos = now;
+		double yaw = Math.toRadians(camYaw);
+		double f = (down(o.keyUp) ? 1 : 0) - (down(o.keyDown) ? 1 : 0);
+		double s = (down(o.keyLeft) ? 1 : 0) - (down(o.keyRight) ? 1 : 0);
+		camX += (-Math.sin(yaw) * f + Math.cos(yaw) * s) * d;
+		camZ += (Math.cos(yaw) * f + Math.sin(yaw) * s) * d;
+		camY += ((down(o.keyJump) ? 1 : 0) - (down(o.keyShift) ? 1 : 0)) * d;
+	}
+
+
 	public static void onFrame() {
 		Minecraft mc = mc();
+		if (freecam && mc.screen == null) moveCamera();
 		if (mc.player == null || mc.screen != null || tick < 0 || tick >= macro.frames.size()) return;
 		float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		double now = tick + Math.min(partial, 0.999f);

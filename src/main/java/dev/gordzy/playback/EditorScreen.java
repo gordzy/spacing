@@ -45,6 +45,10 @@ public class EditorScreen extends Screen {
 		}
 		rowHeight = Math.max(8, Math.min(12, (height - TOP - 62) / ROWS.length));
 
+		addRenderableWidget(Button.builder(Component.literal("Library"), b -> minecraft.setScreen(new LibraryScreen()))
+				.bounds(width - 104, 1, 50, 12).build());
+		addRenderableWidget(Button.builder(Component.literal("Text"), b -> minecraft.setScreen(new TextScreen()))
+				.bounds(width - 52, 1, 50, 12).build());
 		int w = Math.min(100, (width - 10) / 4);
 		int x = (width - w * 4) / 2;
 		int y = height - 44;
@@ -278,7 +282,7 @@ public class EditorScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		if (!frames().isEmpty()) Store.save("last", Engine.macro);
+		Engine.save();
 		super.onClose();
 	}
 }

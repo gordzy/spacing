@@ -38,6 +38,27 @@ public final class Store {
 		}
 	}
 
+	public static void delete(String name) {
+		try {
+			Files.deleteIfExists(file(name));
+		} catch (IOException ignored) {
+		}
+	}
+
+	public static boolean exists(String name) {
+		return Files.exists(file(name));
+	}
+
+	/** Drop .txt or .ahk files here to import them. */
+	public static Path importDir() {
+		Path p = dir().resolve("import");
+		try {
+			Files.createDirectories(p);
+		} catch (IOException ignored) {
+		}
+		return p;
+	}
+
 	public static String list() {
 		try (Stream<Path> files = Files.list(dir())) {
 			return files.map(p -> p.getFileName().toString())

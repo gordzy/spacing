@@ -3,6 +3,9 @@
   "key.playbackv1.record": "Record / stop",
   "key.playbackv1.play": "Play / stop",
   "key.playbackv1.pause": "Pause playback",
-  "key.playbackv1.step": "Step one tick",
-  "key.playbackv1.editor": "Open editor"
+  "key.playbackv1.step": "Step forward a tick",
+  "key.playbackv1.back": "Step back a tick",
+  "key.playbackv1.freecam": "Free camera (step mode)",
+  "key.playbackv1.editor": "Edit macro",
+  "key.playbackv1.library": "Macro library"
 }
