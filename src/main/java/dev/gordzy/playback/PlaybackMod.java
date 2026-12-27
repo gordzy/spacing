@@ -27,7 +27,6 @@ public class PlaybackMod implements ClientModInitializer {
 
 		KeyMapping back = key("back", GLFW.GLFW_KEY_J, category);
 		KeyMapping freecam = key("freecam", GLFW.GLFW_KEY_U, category);
-		KeyMapping library = key("library", GLFW.GLFW_KEY_SEMICOLON, category);
 
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("playbackv1", "step"), (g, delta) -> StepHud.draw(g));
 
@@ -38,11 +37,9 @@ public class PlaybackMod implements ClientModInitializer {
 			while (step.consumeClick()) Engine.step();
 			while (back.consumeClick()) Engine.back();
 			while (freecam.consumeClick()) Engine.toggleFreecam();
-			while (library.consumeClick()) client.setScreen(new LibraryScreen());
 			while (editor.consumeClick()) {
-				if (client.getSingleplayerServer() == null) client.setScreen(new EditorScreen());
-				else if (Engine.state == Engine.State.STEPPING) Engine.stop();
-				else Engine.enterStepMode();
+				if (Engine.state == Engine.State.STEPPING) Engine.stop();
+				client.setScreen(new LibraryScreen());
 			}
 			Engine.onStartTick();
 		});

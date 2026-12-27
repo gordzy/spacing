@@ -45,7 +45,7 @@ public class EditorScreen extends Screen {
 		}
 		rowHeight = Math.max(8, Math.min(12, (height - TOP - 62) / ROWS.length));
 
-		addRenderableWidget(Button.builder(Component.literal("Library"), b -> minecraft.setScreen(new LibraryScreen()))
+		addRenderableWidget(Button.builder(Component.literal("Menu"), b -> minecraft.setScreen(new LibraryScreen()))
 				.bounds(width - 104, 1, 50, 12).build());
 		addRenderableWidget(Button.builder(Component.literal("Text"), b -> minecraft.setScreen(new TextScreen()))
 				.bounds(width - 52, 1, 50, 12).build());
