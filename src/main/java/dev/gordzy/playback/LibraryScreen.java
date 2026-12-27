@@ -86,6 +86,14 @@ public class LibraryScreen extends Screen {
 			});
 		}
 		button(x + 225, height - 26, "Done", this::onClose);
+		addRenderableWidget(Button.builder(Component.literal(resetLabel()), b -> {
+			Engine.toggleResetWorld();
+			b.setMessage(Component.literal(resetLabel()));
+		}).bounds(x + 75, height - 26, 148, 20).build());
+	}
+
+	private static String resetLabel() {
+		return "Reset world: " + (Engine.resetWorld ? "ON" : "OFF");
 	}
 
 	private void button(int x, int y, String label, Runnable action) {

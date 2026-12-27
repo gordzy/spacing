@@ -27,6 +27,11 @@ public final class Engine {
 	public static String name = "last";
 	/** The current recording is a new entry in the last-5 history. */
 	private static boolean toRecent;
+	/** On: replay from the recorded spot and undo the last run's world changes. */
+	public static boolean resetWorld = Store.resetWorld();
+	private static float yawOffset, pitchOffset;
+	private static double playX, playY, playZ;
+	private static boolean sneakWasOn, sprintWasOn;
 
 	/** Step mode: the inputs the next tick will use. */
 	public static Macro.Frame draft;
@@ -138,7 +143,7 @@ public final class Engine {
 			say("Nothing recorded yet");
 			return;
 		}
-		if (macro.hasStart && !macro.dimension.equals(mc().level.dimension().identifier().toString())) {
+		if (resetWorld && macro.hasStart && !macro.dimension.equals(mc().level.dimension().identifier().toString())) {
 			say("This macro was recorded in " + macro.dimension);
 			return;
 		}
@@ -146,11 +151,16 @@ public final class Engine {
 		takeoverAt = takeover;
 		state = State.STARTING;
 		tick = -1;
-		settle = SETTLE_TICKS;
+		settle = resetWorld ? SETTLE_TICKS : 1;
+		yawOffset = pitchOffset = 0;
 
 		lockToggles();
 		releaseKeys();
 
+		if (!resetWorld) {
+			World.clear();
+			return;
+		}
 		if (!macro.hasStart) setStartHere();
 		World.rewindAll(); // undo what the last run changed
 		World.mark();
@@ -163,8 +173,31 @@ public final class Engine {
 		toggleCrouch = o.toggleCrouch().get();
 		toggleSprint = o.toggleSprint().get();
 		togglesChanged = true;
+		sneakWasOn = o.keyShift.isDown();
+		sprintWasOn = o.keySprint.isDown();
 		o.toggleCrouch().set(false);
 		o.toggleSprint().set(false);
+	}
+
+	/** Puts your toggle settings back, including whether sneak and sprint were switched on. */
+	private static void unlockToggles() {
+		if (!togglesChanged) return;
+		togglesChanged = false;
+		Options o = mc().options;
+		o.toggleCrouch().set(toggleCrouch);
+		o.toggleSprint().set(toggleSprint);
+		// In toggle mode, setDown(true) flips the state.
+		if (toggleCrouch && o.keyShift.isDown() != sneakWasOn) o.keyShift.setDown(true);
+		if (toggleSprint && o.keySprint.isDown() != sprintWasOn) o.keySprint.setDown(true);
+	}
+
+	public static void toggleResetWorld() {
+		resetWorld = !resetWorld;
+		Store.setResetWorld(resetWorld);
+	}
+
+	private static float clampPitch(float pitch) {
+		return Math.max(-90f, Math.min(90f, pitch));
 	}
 
 	private static void setStartHere() {
@@ -216,6 +249,7 @@ public final class Engine {
 			return;
 		}
 		World.rewindAll();
+		yawOffset = pitchOffset = 0;
 		state = State.STEPPING;
 		tick = -1;
 		needDraft = true;
@@ -261,11 +295,7 @@ public final class Engine {
 			releaseKeys();
 			KeyMapping.setAll();
 			World.pause();
-			if (togglesChanged) {
-				mc().options.toggleCrouch().set(toggleCrouch);
-				mc().options.toggleSprint().set(toggleSprint);
-				togglesChanged = false;
-			}
+			unlockToggles();
 			save();
 			say("Left step mode");
 			return;
@@ -277,11 +307,7 @@ public final class Engine {
 		stepping = false;
 		releaseKeys();
 		KeyMapping.setAll(); // pick up keys you are physically holding
-		if (togglesChanged) {
-			mc().options.toggleCrouch().set(toggleCrouch);
-			mc().options.toggleSprint().set(toggleSprint);
-			togglesChanged = false;
-		}
+		unlockToggles();
 		World.pause();
 		if (wasRecording) {
 			if (toRecent && !macro.frames.isEmpty()) Store.shiftRecent();
@@ -317,9 +343,18 @@ public final class Engine {
 		} else if (state == State.STARTING) {
 			if (--settle <= 0) {
 				LocalPlayer p = mc.player;
-				p.setPos(macro.x, macro.y, macro.z);
-				p.setDeltaMovement(macro.vx, macro.vy, macro.vz);
-				p.setSprinting(false);
+				if (resetWorld) {
+					p.setPos(macro.x, macro.y, macro.z);
+					p.setDeltaMovement(macro.vx, macro.vy, macro.vz);
+					p.setSprinting(false);
+				} else {
+					// Play the same turns relative to where you are looking now.
+					yawOffset = p.getYRot() - macro.frames.get(0).yaw[0];
+					pitchOffset = p.getXRot() - macro.frames.get(0).pitch[0];
+				}
+				playX = p.getX();
+				playY = p.getY();
+				playZ = p.getZ();
 				state = State.PLAYING;
 				say("Playing");
 				advance();
@@ -474,6 +509,19 @@ public final class Engine {
 		if (next == takeoverAt) {
 			while (macro.frames.size() > next) macro.frames.remove(macro.frames.size() - 1);
 			takeoverAt = -1;
+			// Move the kept ticks to match this run, so the new recording lines up with them.
+			for (Macro.Frame f : macro.frames) {
+				for (int i = 0; i < 3; i++) {
+					f.yaw[i] += yawOffset;
+					f.pitch[i] = clampPitch(f.pitch[i] + pitchOffset);
+				}
+			}
+			macro.x = playX;
+			macro.y = playY;
+			macro.z = playZ;
+			macro.hasStart = true;
+			macro.dimension = mc().level.dimension().identifier().toString();
+			yawOffset = pitchOffset = 0;
 			stop();
 			beginRecording(next - 1);
 			say("Your turn: recording from tick " + (next + 1));
@@ -539,7 +587,7 @@ public final class Engine {
 		}
 		for (KeyMapping slotKey : o.keyHotbarSlots) ((KeyMappingAccessor) slotKey).playback$setClickCount(0);
 		p.getInventory().setSelectedSlot(f.slot);
-		turn(p, f.yaw[0], f.pitch[0]);
+		turn(p, f.yaw[0] + yawOffset, clampPitch(f.pitch[0] + pitchOffset));
 	}
 
 	private static void releaseKeys() {
@@ -599,7 +647,8 @@ public final class Engine {
 			lastPitch = pitch;
 			lastTime = now;
 		} else if (state == State.PLAYING) {
-			turn(mc.player, macro.camera(now, true, perTick, curve), macro.camera(now, false, perTick, curve));
+			turn(mc.player, macro.camera(now, true, perTick, curve) + yawOffset,
+					clampPitch(macro.camera(now, false, perTick, curve) + pitchOffset));
 		}
 	}
 }

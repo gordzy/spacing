@@ -70,6 +70,12 @@ public class PlaybackMod implements ClientModInitializer {
 											loaded != null ? "Loaded " + name : "No macro called " + name));
 									return 1;
 								})))
+						.then(ClientCommandManager.literal("reset").executes(ctx -> {
+							Engine.toggleResetWorld();
+							ctx.getSource().sendFeedback(Component.literal(
+									"Reset world " + (Engine.resetWorld ? "on" : "off")));
+							return 1;
+						}))
 						.then(ClientCommandManager.literal("list").executes(ctx -> {
 							ctx.getSource().sendFeedback(Component.literal("Macros: " + Store.list()));
 							return 1;

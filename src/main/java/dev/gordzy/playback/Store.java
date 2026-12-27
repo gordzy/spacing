@@ -72,6 +72,19 @@ public final class Store {
 		return p;
 	}
 
+	public static boolean resetWorld() {
+		return Files.exists(dir().resolve("reset-world"));
+	}
+
+	public static void setResetWorld(boolean on) {
+		try {
+			Files.createDirectories(dir());
+			if (on) Files.writeString(dir().resolve("reset-world"), "on");
+			else Files.deleteIfExists(dir().resolve("reset-world"));
+		} catch (IOException ignored) {
+		}
+	}
+
 	public static String list() {
 		try (Stream<Path> files = Files.list(dir())) {
 			return files.map(p -> p.getFileName().toString())
