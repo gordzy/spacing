@@ -6,6 +6,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -27,6 +28,18 @@ public final class Store {
 			return true;
 		} catch (IOException e) {
 			return false;
+		}
+	}
+
+	/** Makes room for a new "last": last becomes last2, and so on up to last5. */
+	public static void shiftRecent() {
+		for (int i = 4; i >= 1; i--) {
+			Path from = file(i == 1 ? "last" : "last" + i);
+			if (!Files.exists(from)) continue;
+			try {
+				Files.move(from, file("last" + (i + 1)), StandardCopyOption.REPLACE_EXISTING);
+			} catch (IOException ignored) {
+			}
 		}
 	}
 

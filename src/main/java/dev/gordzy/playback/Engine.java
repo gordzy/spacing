@@ -25,6 +25,8 @@ public final class Engine {
 	public static int perTick = 0;
 	public static boolean curve = true;
 	public static String name = "last";
+	/** The current recording is a new entry in the last-5 history. */
+	private static boolean toRecent;
 
 	/** Step mode: the inputs the next tick will use. */
 	public static Macro.Frame draft;
@@ -94,6 +96,9 @@ public final class Engine {
 		if (!singleplayer()) return;
 		stop();
 		LocalPlayer p = mc().player;
+		// A new, empty named macro records under its own name. Anything else goes to "last".
+		toRecent = !macro.frames.isEmpty() || name.equals("untitled") || name.matches("last[2-5]?");
+		if (toRecent) name = "last";
 		World.clear();
 		macro = new Macro();
 		macro.x = p.getX();
@@ -279,6 +284,8 @@ public final class Engine {
 		}
 		World.pause();
 		if (wasRecording) {
+			if (toRecent && !macro.frames.isEmpty()) Store.shiftRecent();
+			toRecent = false;
 			save();
 			say("Recorded " + macro.frames.size() + " ticks");
 		} else {
